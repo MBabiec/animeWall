@@ -40,6 +40,15 @@
 		<TargetPlatformMinVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</TargetPlatformMinVersion>
 	</PropertyGroup>
 
+	<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Release|net11.0-android|AnyCPU'">
+	  <AndroidPackageFormat>apk</AndroidPackageFormat>
+	  <ApplicationDisplayVersion>1.0.0</ApplicationDisplayVersion>
+	</PropertyGroup>
+
+	<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Debug|net11.0-android|AnyCPU'">
+	  <ApplicationDisplayVersion>1.0.0</ApplicationDisplayVersion>
+	</PropertyGroup>
+
 	<ItemGroup>
 		<!-- App Icon -->
 		<MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#512BD4" />
@@ -107,12 +116,8 @@ Log.LogMessage(MessageImportance.High, "Injected AnimeWallpaperService_AnimeEngi
 		</Task>
 	</UsingTask>
 
-	<Target Name="_InjectAnimeWallpaperEngineJcw"
-	        AfterTargets="_GenerateJavaStubs"
-	        BeforeTargets="_CompileJava">
-		<InjectNestedWallpaperEngineJcw
-			TargetJavaFile="$(IntermediateOutputPath)android\src\com\animewall\app\AnimeWallpaperService.java"
-			StubFile="$(MSBuildProjectDirectory)\Platforms\Android\AnimeEngineStub.java.txt" />
+	<Target Name="_InjectAnimeWallpaperEngineJcw" AfterTargets="_GenerateJavaStubs" BeforeTargets="_CompileJava">
+		<InjectNestedWallpaperEngineJcw TargetJavaFile="$(IntermediateOutputPath)android\src\com\animewall\app\AnimeWallpaperService.java" StubFile="$(MSBuildProjectDirectory)\Platforms\Android\AnimeEngineStub.java.txt" />
 	</Target>
 
 </Project>
