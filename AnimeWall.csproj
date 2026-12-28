@@ -1,0 +1,118 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<!-- Android-only: the live wallpaper is an Android feature -->
+		<TargetFrameworks>net11.0-android</TargetFrameworks>
+
+		<!-- Note for MacCatalyst:
+		The default runtime is maccatalyst-x64, except in Release config, in which case the default is maccatalyst-x64;maccatalyst-arm64.
+		When specifying both architectures, use the plural <RuntimeIdentifiers> instead of the singular <RuntimeIdentifier>.
+		The Mac App Store will NOT accept apps with ONLY maccatalyst-arm64 indicated;
+		either BOTH runtimes must be indicated or ONLY macatalyst-x64. -->
+		<!-- For example: <RuntimeIdentifiers>maccatalyst-x64;maccatalyst-arm64</RuntimeIdentifiers> -->
+
+		<OutputType>Exe</OutputType>
+		<RootNamespace>AnimeWall</RootNamespace>
+		<UseMaui>true</UseMaui>
+		<SingleProject>true</SingleProject>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+
+
+
+		<!-- Display name -->
+		<ApplicationTitle>AnimeWall</ApplicationTitle>
+
+		<!-- App Identifier -->
+		<ApplicationId>com.animewall.app</ApplicationId>
+
+		<!-- Versions -->
+		<ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+		<ApplicationVersion>1</ApplicationVersion>
+
+		<!-- To develop, package, and publish an app to the Microsoft Store, see: https://aka.ms/MauiTemplateUnpackaged -->
+		<WindowsPackageType>None</WindowsPackageType>
+
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">15.0</SupportedOSPlatformVersion>
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">17.0</SupportedOSPlatformVersion>
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">24.0</SupportedOSPlatformVersion>
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</SupportedOSPlatformVersion>
+		<TargetPlatformMinVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</TargetPlatformMinVersion>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<!-- App Icon -->
+		<MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#512BD4" />
+
+		<!-- Splash Screen -->
+		<MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#512BD4" BaseSize="128,128" />
+
+		<!-- Images -->
+		<MauiImage Include="Resources\Images\*" />
+		<MauiImage Update="Resources\Images\dotnet_bot.png" BaseSize="222,185" />
+		
+		<!-- Custom Fonts -->
+		<MauiFont Include="Resources\Fonts\*" />
+
+		<!-- Raw Assets (also remove the "Resources\Raw" prefix) -->
+		<MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<!-- Live-wallpaper descriptor XML, referenced from AndroidManifest -->
+		<AndroidResource Include="Platforms\Android\Resources\xml\wallpaper.xml" />
+		<AndroidResource Include="Platforms\Android\Resources\drawable\wallpaper_thumb.xml" />
+		<AndroidResource Include="Platforms\Android\Resources\values\strings.xml" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.0" />
+	</ItemGroup>
+
+	<!-- Workaround for Microsoft.Android.Sdk 37.2.31 (net11.0-android) dropping nested_types
+	     when generating Java Callable Wrappers for WallpaperService.Engine subclasses. -->
+	<UsingTask TaskName="InjectNestedWallpaperEngineJcw" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+		<ParameterGroup>
+			<TargetJavaFile ParameterType="System.String" Required="true" />
+			<StubFile ParameterType="System.String" Required="true" />
+		</ParameterGroup>
+		<Task>
+			<Using Namespace="System" />
+			<Using Namespace="System.IO" />
+			<Code Type="Fragment" Language="cs"><![CDATA[
+if (!File.Exists(TargetJavaFile)) return true;
+var text = File.ReadAllText(TargetJavaFile);
+if (text.Contains("class AnimeWallpaperService_AnimeEngine")) return true;
+const string anchor = "mono.android.Runtime.register (\"AnimeWall.Platforms.Android.AnimeWallpaperService, AnimeWall\", AnimeWallpaperService.class, __md_methods);";
+const string engineReg = @"
+		mono.android.Runtime.register (""AnimeWall.Platforms.Android.AnimeWallpaperService+AnimeEngine, AnimeWall"", AnimeWallpaperService_AnimeEngine.class,
+			""n_onCreate:(Landroid/view/SurfaceHolder;)V:GetOnCreate_Landroid_view_SurfaceHolder_Handler\n"" +
+			""n_onSurfaceChanged:(Landroid/view/SurfaceHolder;III)V:GetOnSurfaceChanged_Landroid_view_SurfaceHolder_IIIHandler\n"" +
+			""n_onSurfaceDestroyed:(Landroid/view/SurfaceHolder;)V:GetOnSurfaceDestroyed_Landroid_view_SurfaceHolder_Handler\n"" +
+			""n_onVisibilityChanged:(Z)V:GetOnVisibilityChanged_ZHandler\n"" +
+			""n_onTouchEvent:(Landroid/view/MotionEvent;)V:GetOnTouchEvent_Landroid_view_MotionEvent_Handler\n"" +
+			""n_onDestroy:()V:GetOnDestroyHandler\n"" +
+			"""");";
+var anchorIdx = text.IndexOf(anchor, StringComparison.Ordinal);
+if (anchorIdx >= 0)
+    text = text.Insert(anchorIdx + anchor.Length, engineReg);
+var stub = File.ReadAllText(StubFile);
+var idx = text.LastIndexOf('}');
+if (idx < 0) return true;
+text = text.Insert(idx, "\r\n" + stub + "\r\n");
+File.WriteAllText(TargetJavaFile, text);
+Log.LogMessage(MessageImportance.High, "Injected AnimeWallpaperService_AnimeEngine into " + TargetJavaFile);
+]]></Code>
+		</Task>
+	</UsingTask>
+
+	<Target Name="_InjectAnimeWallpaperEngineJcw"
+	        AfterTargets="_GenerateJavaStubs"
+	        BeforeTargets="_CompileJava">
+		<InjectNestedWallpaperEngineJcw
+			TargetJavaFile="$(IntermediateOutputPath)android\src\com\animewall\app\AnimeWallpaperService.java"
+			StubFile="$(MSBuildProjectDirectory)\Platforms\Android\AnimeEngineStub.java.txt" />
+	</Target>
+
+</Project>

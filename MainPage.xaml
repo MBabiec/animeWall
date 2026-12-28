@@ -1,0 +1,41 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="AnimeWall.MainPage"
+             Title="AnimeWall">
+
+    <ScrollView>
+        <VerticalStackLayout Padding="20" Spacing="10">
+
+            <Label Text="AnimeWall" FontSize="28" FontAttributes="Bold" TextColor="#4A148C" />
+            <Label Text="Live wallpaper that cycles through your pictures." TextColor="#616161" />
+
+            <Button x:Name="SetWallpaperButton" Text="Set as live wallpaper" Margin="0,10,0,0" Clicked="OnSetWallpaperClicked" />
+
+            <Label Text="Image folders" FontSize="18" FontAttributes="Bold" TextColor="#4A148C" Margin="0,14,0,0" />
+            <Label x:Name="CountLabel" Text="No folders selected yet." TextColor="#616161" />
+            <VerticalStackLayout x:Name="FolderList" Spacing="4" />
+            <Button Text="Add folder…" Clicked="OnAddFolderClicked" />
+            <Label Text="You can add several folders. Subfolders are included. Access persists across reboots."
+                   FontSize="12" TextColor="#9E9E9E" />
+
+            <Label Text="Change image every" FontSize="18" FontAttributes="Bold" TextColor="#4A148C" Margin="0,14,0,0" />
+            <Picker x:Name="DelayPicker" Title="Interval" SelectedIndexChanged="OnDelayChanged" />
+
+            <Label Text="Ordering" FontSize="18" FontAttributes="Bold" TextColor="#4A148C" Margin="0,14,0,0" />
+            <RadioButton x:Name="OrderRandom" Content="Random" GroupName="Order" CheckedChanged="OnOrderChanged" />
+            <RadioButton x:Name="OrderSequential" Content="Sequential (by file name)" GroupName="Order" CheckedChanged="OnOrderChanged" />
+            <RadioButton x:Name="OrderWeighted" Content="Recent-weighted (last month more likely)" GroupName="Order" CheckedChanged="OnOrderChanged" />
+
+            <HorizontalStackLayout Spacing="6">
+                <CheckBox x:Name="DoubleTapCheck" CheckedChanged="OnDoubleTapChanged" />
+                <Label Text="Double-tap home screen to change image" VerticalTextAlignment="Center" />
+            </HorizontalStackLayout>
+            <HorizontalStackLayout Spacing="6">
+                <CheckBox x:Name="FadeCheck" CheckedChanged="OnFadeChanged" />
+                <Label Text="Fade transition between images" VerticalTextAlignment="Center" />
+            </HorizontalStackLayout>
+
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>
