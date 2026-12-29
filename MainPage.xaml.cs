@@ -22,12 +22,19 @@ public partial class MainPage : ContentPage
         0L, 3_000L, 10_000L, 30_000L, 60_000L, 120_000L, 300_000L, 900_000L, 1_800_000L, 3_600_000L
     ];
 
+    // Indexes map directly onto Prefs.OrderRandom / OrderSequential / OrderWeighted.
+    private static readonly string[] OrderLabels =
+    [
+        "Random", "Sequential", "Recent-weighted"
+    ];
+
     private bool _loading = true;
 
     public MainPage()
     {
         InitializeComponent();
         DelayPicker.ItemsSource = DelayLabels;
+        OrderPicker.ItemsSource = OrderLabels;
         LoadSettings();
         RefreshFolderList();
         RefreshCount();
@@ -41,15 +48,13 @@ public partial class MainPage : ContentPage
         _loading = true;
         var delay = Prefs.GetDelayMs();
         var pos = Array.IndexOf(DelayValues, delay);
-        DelayPicker.SelectedIndex = pos >= 0 ? pos : 3;
-        switch (Prefs.GetOrder())
-        {
-            case Prefs.OrderSequential: OrderSequential.IsChecked = true; break;
-            case Prefs.OrderWeighted: OrderWeighted.IsChecked = true; break;
-            default: OrderRandom.IsChecked = true; break;
-        }
-        DoubleTapCheck.IsChecked = Prefs.DoubleTapEnabled();
-        FadeCheck.IsChecked = Prefs.FadeEnabled();
+        DelayPicker.SelectedIndex = pos >= 0 ? pos : 4; // fallback: 1 minute (the default)
+
+        var order = Prefs.GetOrder();
+        OrderPicker.SelectedIndex = order is >= 0 and < 3 ? order : Prefs.OrderRandom;
+
+        DoubleTapSwitch.IsToggled = Prefs.DoubleTapEnabled();
+        FadeSwitch.IsToggled = Prefs.FadeEnabled();
         _loading = false;
     }
 
@@ -59,26 +64,30 @@ public partial class MainPage : ContentPage
         Prefs.Get().Edit().PutLong(Prefs.KeyDelayMs, DelayValues[DelayPicker.SelectedIndex]).Apply();
     }
 
-    private void OnOrderChanged(object? sender, CheckedChangedEventArgs e)
+    private void OnOrderChanged(object? sender, EventArgs e)
     {
-        if (_loading || !e.Value) return;
-        var order = sender == OrderSequential ? Prefs.OrderSequential
-            : sender == OrderWeighted ? Prefs.OrderWeighted
-            : Prefs.OrderRandom;
-        Prefs.Get().Edit().PutInt(Prefs.KeyOrder, order).Apply();
+        if (_loading || OrderPicker.SelectedIndex < 0) return;
+        Prefs.Get().Edit().PutInt(Prefs.KeyOrder, OrderPicker.SelectedIndex).Apply();
     }
 
-    private void OnDoubleTapChanged(object? sender, CheckedChangedEventArgs e)
+    private void OnDoubleTapToggled(object? sender, ToggledEventArgs e)
     {
         if (_loading) return;
         Prefs.Get().Edit().PutBoolean(Prefs.KeyDoubleTap, e.Value).Apply();
     }
 
-    private void OnFadeChanged(object? sender, CheckedChangedEventArgs e)
+    private void OnFadeToggled(object? sender, ToggledEventArgs e)
     {
         if (_loading) return;
         Prefs.Get().Edit().PutBoolean(Prefs.KeyFade, e.Value).Apply();
     }
+
+    // Tapping the label/description toggles the adjacent switch (larger touch target).
+    private void OnDoubleTapRowTapped(object? sender, TappedEventArgs e) =>
+        DoubleTapSwitch.IsToggled = !DoubleTapSwitch.IsToggled;
+
+    private void OnFadeRowTapped(object? sender, TappedEventArgs e) =>
+        FadeSwitch.IsToggled = !FadeSwitch.IsToggled;
 
     // ---- folders ----------------------------------------------------------
 
@@ -104,21 +113,53 @@ public partial class MainPage : ContentPage
         }
     }
 
+    private static Style? GetStyle(string key) =>
+        Application.Current?.Resources.TryGetValue(key, out var value) == true && value is Style style
+            ? style
+            : null;
+
     private void RefreshFolderList()
     {
         FolderList.Children.Clear();
         var folders = Prefs.GetFolders();
         if (folders.Count == 0)
         {
-            FolderList.Children.Add(new Label { Text = "No folders yet — tap “Add folder…” below.", TextColor = Colors.Grey });
+            FolderList.Children.Add(new Label
+            {
+                Text = "No folders yet — add one below.",
+                Style = GetStyle("MutedLabel"),
+            });
             return;
         }
+
+        var first = true;
         foreach (var folder in folders)
         {
             var captured = folder;
-            var row = new Grid { ColumnDefinitions = [new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto)] };
-            row.Add(new Label { Text = FolderDisplayName(captured), VerticalTextAlignment = TextAlignment.Center }, 0);
-            var remove = new Microsoft.Maui.Controls.Button { Text = "Remove" };
+
+            if (!first)
+                FolderList.Children.Add(new BoxView());
+            first = false;
+
+            var row = new Grid
+            {
+                ColumnDefinitions = [new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto)],
+                ColumnSpacing = 8,
+                Margin = new Thickness(0, 2),
+            };
+            row.Add(new Label
+            {
+                Text = FolderDisplayName(captured),
+                Style = GetStyle("FolderNameLabel"),
+                VerticalTextAlignment = TextAlignment.Center,
+                LineBreakMode = LineBreakMode.TailTruncation,
+            }, 0);
+
+            var remove = new Microsoft.Maui.Controls.Button
+            {
+                Text = "Remove",
+                Style = GetStyle("RemoveButton"),
+            };
             remove.Clicked += (_, _) =>
             {
                 try
@@ -141,11 +182,14 @@ public partial class MainPage : ContentPage
 
     private async void RefreshCount()
     {
-        CountLabel.Text = "Scanning folders…";
         var folders = Prefs.GetFolders();
         if (folders.Count == 0) { CountLabel.Text = "No folders selected yet."; return; }
+
+        CountLabel.Text = "Scanning folders…";
         var count = await Task.Run(() => ImageRepository.Scan().Count);
-        CountLabel.Text = $"Found {count} image(s) in {folders.Count} folder(s).";
+        var imageWord = count == 1 ? "image" : "images";
+        var folderWord = folders.Count == 1 ? "folder" : "folders";
+        CountLabel.Text = $"{count} {imageWord} in {folders.Count} {folderWord}";
     }
 
     private static string FolderDisplayName(string treeUriString)

@@ -2,39 +2,128 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="AnimeWall.MainPage"
-             Title="AnimeWall">
+             Title="AnimeWall"
+             Background="{StaticResource PageBackgroundBrush}">
 
     <ScrollView>
-        <VerticalStackLayout Padding="20" Spacing="10">
+        <VerticalStackLayout Padding="20,24,20,36" Spacing="22">
 
-            <Label Text="AnimeWall" FontSize="28" FontAttributes="Bold" TextColor="#4A148C" />
-            <Label Text="Live wallpaper that cycles through your pictures." TextColor="#616161" />
+            <!-- Header -->
+            <VerticalStackLayout Spacing="6">
+                <Label Text="Live wallpaper" Style="{StaticResource PageTitle}" />
+                <Label Text="Photos from your folders, rotating on your schedule."
+                       Style="{StaticResource SettingDescription}"
+                       FontSize="14" />
+            </VerticalStackLayout>
 
-            <Button x:Name="SetWallpaperButton" Text="Set as live wallpaper" Margin="0,10,0,0" Clicked="OnSetWallpaperClicked" />
+            <!-- Primary action -->
+            <VerticalStackLayout Spacing="8">
+                <Button Text="Set as live wallpaper"
+                        HeightRequest="54"
+                        FontSize="16"
+                        Clicked="OnSetWallpaperClicked" />
+                <Label Text="Opens Android's wallpaper preview for AnimeWall."
+                       Style="{StaticResource MutedLabel}"
+                       HorizontalTextAlignment="Center" />
+            </VerticalStackLayout>
 
-            <Label Text="Image folders" FontSize="18" FontAttributes="Bold" TextColor="#4A148C" Margin="0,14,0,0" />
-            <Label x:Name="CountLabel" Text="No folders selected yet." TextColor="#616161" />
-            <VerticalStackLayout x:Name="FolderList" Spacing="4" />
-            <Button Text="Add folder…" Clicked="OnAddFolderClicked" />
-            <Label Text="You can add several folders. Subfolders are included. Access persists across reboots."
-                   FontSize="12" TextColor="#9E9E9E" />
+            <!-- Folders -->
+            <VerticalStackLayout Spacing="10">
+                <Label Text="IMAGE FOLDERS" Style="{StaticResource SectionHeader}" />
+                <Border Style="{StaticResource CardBorder}">
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="20" />
+                    </Border.StrokeShape>
+                    <VerticalStackLayout Spacing="12">
+                        <Label x:Name="CountLabel"
+                               Text="No folders selected yet."
+                               Style="{StaticResource MutedLabel}" />
+                        <VerticalStackLayout x:Name="FolderList" Spacing="10" />
+                        <Button Text="Add folder…"
+                                Style="{StaticResource SecondaryButton}"
+                                Clicked="OnAddFolderClicked" />
+                        <Label Text="Subfolders are included. Access persists across reboots."
+                               Style="{StaticResource MutedLabel}"
+                               FontSize="12" />
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
 
-            <Label Text="Change image every" FontSize="18" FontAttributes="Bold" TextColor="#4A148C" Margin="0,14,0,0" />
-            <Picker x:Name="DelayPicker" Title="Interval" SelectedIndexChanged="OnDelayChanged" />
+            <!-- Playback -->
+            <VerticalStackLayout Spacing="10">
+                <Label Text="PLAYBACK" Style="{StaticResource SectionHeader}" />
+                <Border Style="{StaticResource CardBorder}">
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="20" />
+                    </Border.StrokeShape>
+                    <VerticalStackLayout Spacing="6">
 
-            <Label Text="Ordering" FontSize="18" FontAttributes="Bold" TextColor="#4A148C" Margin="0,14,0,0" />
-            <RadioButton x:Name="OrderRandom" Content="Random" GroupName="Order" CheckedChanged="OnOrderChanged" />
-            <RadioButton x:Name="OrderSequential" Content="Sequential (by file name)" GroupName="Order" CheckedChanged="OnOrderChanged" />
-            <RadioButton x:Name="OrderWeighted" Content="Recent-weighted (newest 3x as likely as oldest)" GroupName="Order" CheckedChanged="OnOrderChanged" />
+                        <Label Text="Change image every" Style="{StaticResource SettingTitle}" />
+                        <Label Text="Advance automatically, even without tapping."
+                               Style="{StaticResource SettingDescription}" />
+                        <Picker x:Name="DelayPicker"
+                                Title="Select interval"
+                                HorizontalTextAlignment="Start"
+                                SelectedIndexChanged="OnDelayChanged" />
 
-            <HorizontalStackLayout Spacing="6">
-                <CheckBox x:Name="DoubleTapCheck" CheckedChanged="OnDoubleTapChanged" />
-                <Label Text="Double-tap home screen to change image" VerticalTextAlignment="Center" />
-            </HorizontalStackLayout>
-            <HorizontalStackLayout Spacing="6">
-                <CheckBox x:Name="FadeCheck" CheckedChanged="OnFadeChanged" />
-                <Label Text="Fade transition between images" VerticalTextAlignment="Center" />
-            </HorizontalStackLayout>
+                        <BoxView Margin="0,14" />
+
+                        <Label Text="Ordering" Style="{StaticResource SettingTitle}" />
+                        <Label Text="How the next image is chosen. Recent-weighted favours newer days, up to 3x the oldest."
+                               Style="{StaticResource SettingDescription}" />
+                        <Picker x:Name="OrderPicker"
+                                Title="Select ordering"
+                                HorizontalTextAlignment="Start"
+                                SelectedIndexChanged="OnOrderChanged" />
+
+                        <BoxView Margin="0,14" />
+
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <VerticalStackLayout Spacing="2"
+                                                 Grid.Column="0"
+                                                 VerticalOptions="Center">
+                                <VerticalStackLayout.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnDoubleTapRowTapped" />
+                                </VerticalStackLayout.GestureRecognizers>
+                                <Label Text="Double-tap to change" Style="{StaticResource SettingTitle}" />
+                                <Label Text="Double-tap the home screen for the next image."
+                                       Style="{StaticResource SettingDescription}" />
+                            </VerticalStackLayout>
+                            <Switch x:Name="DoubleTapSwitch"
+                                    Grid.Column="1"
+                                    VerticalOptions="Center"
+                                    Toggled="OnDoubleTapToggled" />
+                        </Grid>
+
+                        <BoxView Margin="0,14" />
+
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <VerticalStackLayout Spacing="2"
+                                                 Grid.Column="0"
+                                                 VerticalOptions="Center">
+                                <VerticalStackLayout.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnFadeRowTapped" />
+                                </VerticalStackLayout.GestureRecognizers>
+                                <Label Text="Fade transition" Style="{StaticResource SettingTitle}" />
+                                <Label Text="Cross-fade between images instead of cutting."
+                                       Style="{StaticResource SettingDescription}" />
+                            </VerticalStackLayout>
+                            <Switch x:Name="FadeSwitch"
+                                    Grid.Column="1"
+                                    VerticalOptions="Center"
+                                    Toggled="OnFadeToggled" />
+                        </Grid>
+
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+
+            <!-- Footer note -->
+            <Label Text="On Xiaomi / HyperOS, set AnimeWall's battery saver to “No restrictions” and enable Autostart, otherwise MIUI may stop the wallpaper."
+                   Style="{StaticResource MutedLabel}"
+                   FontSize="12"
+                   HorizontalTextAlignment="Center"
+                   Margin="12,0" />
 
         </VerticalStackLayout>
     </ScrollView>
