@@ -42,7 +42,15 @@ public class AnimeWallpaperService : WallpaperService
     private float _lastTapX, _lastTapY;
     private long _fadeStartedMs;
 
-    public AnimeEngine(AnimeWallpaperService service) : base(service) => _service = service;
+    private readonly Java.Lang.Runnable _advanceRunnable;
+    private readonly Java.Lang.Runnable _fadeRunnable;
+
+    public AnimeEngine(AnimeWallpaperService service) : base(service)
+    {
+        _service = service;
+        _advanceRunnable = new Java.Lang.Runnable(() => Advance());
+        _fadeRunnable = new Java.Lang.Runnable(FadeStep);
+    }
 
     private Context Ctx => _service;
 
@@ -62,7 +70,7 @@ public class AnimeWallpaperService : WallpaperService
 
     public override void OnSurfaceDestroyed(ISurfaceHolder holder)
     {
-        _handler.RemoveCallbacks(_advanceAction);
+        _handler.RemoveCallbacks(_advanceRunnable);
         base.OnSurfaceDestroyed(holder);
     }
 
@@ -76,7 +84,7 @@ public class AnimeWallpaperService : WallpaperService
         }
         else
         {
-            _handler.RemoveCallbacks(_advanceAction);
+            _handler.RemoveCallbacks(_advanceRunnable);
         }
     }
 
@@ -100,16 +108,12 @@ public class AnimeWallpaperService : WallpaperService
 
     // ---- scheduling -------------------------------------------------
 
-    private static readonly object AdvanceTag = new();
-    private Action? _advanceActionLazy;
-    private Action _advanceAction => _advanceActionLazy ??= () => Advance();
-
     private void ScheduleNext()
     {
-        _handler.RemoveCallbacks(_advanceAction);
+        _handler.RemoveCallbacks(_advanceRunnable);
         var delay = Prefs.GetDelayMs(Ctx);
         if (delay > 0 && _visible)
-            _handler.PostDelayed(_advanceAction, delay);
+            _handler.PostDelayed(_advanceRunnable, delay);
     }
 
     private void RefreshItems()
@@ -182,19 +186,18 @@ public class AnimeWallpaperService : WallpaperService
 
     // ---- drawing ----------------------------------------------------
 
-    private Action? _fadeActionLazy;
-    private Action FadeStep => _fadeActionLazy ??= () =>
+    private void FadeStep()
     {
         var t = (JavaSystem.CurrentTimeMillis() - _fadeStartedMs) / 600f;
         if (t >= 1f) DrawFrame(1f);
-        else { DrawFrame(t); _handler.PostDelayed(_fadeActionLazy!, 16); }
-    };
+        else { DrawFrame(t); _handler.PostDelayed(_fadeRunnable, 16); }
+    }
 
     private void StartFade()
     {
         _fadeStartedMs = JavaSystem.CurrentTimeMillis();
-        _handler.RemoveCallbacks(FadeStep);
-        _handler.Post(FadeStep);
+        _handler.RemoveCallbacks(_fadeRunnable);
+        _handler.Post(_fadeRunnable);
     }
 
     private void DrawPlaceholder()
