@@ -41,23 +41,49 @@ public static class ImagePicker
         return next;
     }
 
+    /// <summary>Local calendar day of a timestamp, as DateTime ticks (0 if unknown).</summary>
+    public static long DayKey(long lastModifiedMs) =>
+        lastModifiedMs <= 0
+            ? 0
+            : DateTimeOffset.FromUnixTimeMilliseconds(lastModifiedMs).ToLocalTime().Date.Ticks;
+
     /// <summary>
-    /// Weight decays exponentially with age: weight = 1 + 9*exp(-ageDays/30).
-    /// Today ≈ 10x an old file, 30 days ≈ 4.3x, ~90 days ≈ 1.45x.
-    /// Recent (last month) images dominate, older ones still appear eventually.
+    /// Linear weight for one day, between the oldest and newest day in the set:
+    /// the oldest day weighs 1x, the newest day weighs 3x, days in between scale
+    /// linearly by date. weight = 1 + 2 * (day - oldestDay) / (newestDay - oldestDay)
     /// </summary>
-    public static double WeightFor(long lastModifiedMs, long nowMs)
+    public static double WeightForDay(long dayTicks, long oldestDayTicks, long newestDayTicks)
     {
-        if (lastModifiedMs <= 0) return 1.0;
-        var ageDays = Math.Max(0.0, (nowMs - lastModifiedMs) / 86_400_000.0);
-        return 1.0 + 9.0 * Math.Exp(-ageDays / 30.0);
+        if (newestDayTicks <= oldestDayTicks) return 1.0;
+        var t = (dayTicks - oldestDayTicks) / (double)(newestDayTicks - oldestDayTicks);
+        return 1.0 + 2.0 * Math.Clamp(t, 0.0, 1.0);
     }
 
+    /// <summary>
+    /// Two-stage pick: (1) group images by local calendar day and pick a day with
+    /// probability scaled linearly from 1x (oldest day) to 3x (newest day);
+    /// (2) pick uniformly within that day. So all images from the same day are
+    /// equally likely. Unknown timestamps join the oldest day's group.
+    /// </summary>
     private static ImageItem PickWeighted(IReadOnlyList<ImageItem> items, string? currentUri)
     {
-        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        var weights = items.Select(i => WeightFor(i.LastModified, now)).ToArray();
-        var total = weights.Sum();
+        var knownDays = items.Where(i => i.LastModified > 0)
+                             .Select(i => DayKey(i.LastModified)).ToArray();
+        var oldestDay = knownDays.Length > 0 ? knownDays.Min() : 0;
+        var newestDay = knownDays.Length > 0 ? knownDays.Max() : 0;
+
+        var groups = new Dictionary<long, List<int>>();
+        for (var i = 0; i < items.Count; i++)
+        {
+            var key = items[i].LastModified > 0 ? DayKey(items[i].LastModified) : oldestDay;
+            if (!groups.TryGetValue(key, out var group))
+                groups[key] = group = new List<int>();
+            group.Add(i);
+        }
+
+        var dayKeys = groups.Keys.ToArray();
+        var dayWeights = dayKeys.Select(d => WeightForDay(d, oldestDay, newestDay)).ToArray();
+        var total = dayWeights.Sum();
 
         ImageItem chosen;
         var guard = 0;
@@ -65,12 +91,14 @@ public static class ImagePicker
         {
             var r = Random.NextDouble() * total;
             var acc = 0.0;
-            chosen = items[^1];
-            for (var i = 0; i < items.Count; i++)
+            var pickedDay = dayKeys[^1];
+            for (var i = 0; i < dayKeys.Length; i++)
             {
-                acc += weights[i];
-                if (r <= acc) { chosen = items[i]; break; }
+                acc += dayWeights[i];
+                if (r <= acc) { pickedDay = dayKeys[i]; break; }
             }
+            var group = groups[pickedDay];
+            chosen = items[group[Random.Next(group.Count)]];
             guard++;
         } while (chosen.UriString == currentUri && guard < 10);
         return chosen;

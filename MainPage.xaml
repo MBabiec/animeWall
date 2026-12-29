@@ -25,7 +25,7 @@
             <Label Text="Ordering" FontSize="18" FontAttributes="Bold" TextColor="#4A148C" Margin="0,14,0,0" />
             <RadioButton x:Name="OrderRandom" Content="Random" GroupName="Order" CheckedChanged="OnOrderChanged" />
             <RadioButton x:Name="OrderSequential" Content="Sequential (by file name)" GroupName="Order" CheckedChanged="OnOrderChanged" />
-            <RadioButton x:Name="OrderWeighted" Content="Recent-weighted (last month more likely)" GroupName="Order" CheckedChanged="OnOrderChanged" />
+            <RadioButton x:Name="OrderWeighted" Content="Recent-weighted (newest 3x as likely as oldest)" GroupName="Order" CheckedChanged="OnOrderChanged" />
 
             <HorizontalStackLayout Spacing="6">
                 <CheckBox x:Name="DoubleTapCheck" CheckedChanged="OnDoubleTapChanged" />
