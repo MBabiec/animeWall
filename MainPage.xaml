@@ -59,12 +59,30 @@
                     <VerticalStackLayout Spacing="6">
 
                         <Label Text="Change image every" Style="{StaticResource SettingTitle}" />
-                        <Label Text="Advance automatically, even without tapping."
+                        <Label Text="Advance automatically, even without tapping. Enter 0 for never."
                                Style="{StaticResource SettingDescription}" />
-                        <Picker x:Name="DelayPicker"
-                                Title="Select interval"
-                                HorizontalTextAlignment="Start"
-                                SelectedIndexChanged="OnDelayChanged" />
+                        <Grid ColumnDefinitions="*,140" ColumnSpacing="10" Margin="0,6,0,0">
+                            <Border Grid.Column="0"
+                                    Padding="8,0"
+                                    BackgroundColor="{StaticResource SurfaceVariantBrush}">
+                                <Border.StrokeShape>
+                                    <RoundRectangle CornerRadius="12" />
+                                </Border.StrokeShape>
+                                <Entry x:Name="DelayValueEntry"
+                                       BackgroundColor="Transparent"
+                                       Keyboard="Numeric"
+                                       MaxLength="4"
+                                       HorizontalTextAlignment="Center"
+                                       TextChanged="OnDelayValueTextChanged"
+                                       Unfocused="OnDelayValueUnfocused"
+                                       Completed="OnDelayValueCompleted" />
+                            </Border>
+                            <Picker x:Name="DelayUnitPicker"
+                                    Grid.Column="1"
+                                    Title="Unit"
+                                    HorizontalTextAlignment="Center"
+                                    SelectedIndexChanged="OnDelayUnitChanged" />
+                        </Grid>
 
                         <BoxView Margin="0,14" />
 

@@ -128,7 +128,13 @@ public class AnimeWallpaperService : WallpaperService
 
     private void Advance()
     {
-        if (_loading) return;
+        if (_loading)
+        {
+            // Still decoding the previous image (possible at sub-second intervals):
+            // re-arm the timer instead of letting the schedule die here.
+            ScheduleNext();
+            return;
+        }
         _loading = true;
         ScheduleNext();
         var token = _cts.Token;

@@ -11,15 +11,20 @@ namespace AnimeWall;
 
 public partial class MainPage : ContentPage
 {
-    private static readonly string[] DelayLabels =
+    // Interval = numeric value x unit. A month is defined as 30 days.
+    private static readonly string[] DelayUnitLabels =
     [
-        "Never (only on double-tap)", "3 seconds", "10 seconds", "30 seconds", "1 minute",
-        "2 minutes", "5 minutes", "15 minutes", "30 minutes", "1 hour"
+        "milliseconds", "seconds", "minutes", "hours", "days", "months"
     ];
 
-    private static readonly long[] DelayValues =
+    private static readonly long[] DelayUnitFactorsMs =
     [
-        0L, 3_000L, 10_000L, 30_000L, 60_000L, 120_000L, 300_000L, 900_000L, 1_800_000L, 3_600_000L
+        1L,                     // milliseconds
+        1_000L,                 // seconds
+        60_000L,                // minutes
+        3_600_000L,             // hours
+        86_400_000L,            // days
+        30L * 86_400_000L,      // months (30 days)
     ];
 
     // Indexes map directly onto Prefs.OrderRandom / OrderSequential / OrderWeighted.
@@ -33,7 +38,7 @@ public partial class MainPage : ContentPage
     public MainPage()
     {
         InitializeComponent();
-        DelayPicker.ItemsSource = DelayLabels;
+        DelayUnitPicker.ItemsSource = DelayUnitLabels;
         OrderPicker.ItemsSource = OrderLabels;
         LoadSettings();
         RefreshFolderList();
@@ -46,9 +51,9 @@ public partial class MainPage : ContentPage
     private void LoadSettings()
     {
         _loading = true;
-        var delay = Prefs.GetDelayMs();
-        var pos = Array.IndexOf(DelayValues, delay);
-        DelayPicker.SelectedIndex = pos >= 0 ? pos : 4; // fallback: 1 minute (the default)
+        var (delayValue, delayUnit) = DecomposeDelay(Prefs.GetDelayMs());
+        DelayValueEntry.Text = delayValue.ToString();
+        DelayUnitPicker.SelectedIndex = delayUnit;
 
         var order = Prefs.GetOrder();
         OrderPicker.SelectedIndex = order is >= 0 and < 3 ? order : Prefs.OrderRandom;
@@ -58,11 +63,42 @@ public partial class MainPage : ContentPage
         _loading = false;
     }
 
-    private void OnDelayChanged(object? sender, EventArgs e)
+    /// <summary>Splits a stored delay into (value, unit), preferring the largest unit it divides evenly.</summary>
+    private static (int Value, int UnitIndex) DecomposeDelay(long delayMs)
     {
-        if (_loading || DelayPicker.SelectedIndex < 0) return;
-        Prefs.Get().Edit().PutLong(Prefs.KeyDelayMs, DelayValues[DelayPicker.SelectedIndex]).Apply();
+        if (delayMs <= 0) return (0, 0); // never
+        for (var i = DelayUnitFactorsMs.Length - 1; i >= 0; i--)
+        {
+            var factor = DelayUnitFactorsMs[i];
+            if (delayMs % factor == 0 && delayMs / factor is >= 0 and <= 9999)
+                return ((int)(delayMs / factor), i);
+        }
+        return ((int)Math.Round(delayMs / (double)DelayUnitFactorsMs[0]), 0);
     }
+
+    private void SaveDelay()
+    {
+        if (_loading) return;
+        if (!int.TryParse(DelayValueEntry.Text, out var value)) return; // empty/invalid: keep previous setting
+        value = Math.Clamp(value, 0, 9999);
+        var unit = Math.Clamp(DelayUnitPicker.SelectedIndex, 0, DelayUnitFactorsMs.Length - 1);
+        var delayMs = value == 0 ? 0L : value * DelayUnitFactorsMs[unit];
+        Prefs.Get().Edit().PutLong(Prefs.KeyDelayMs, delayMs).Apply();
+    }
+
+    private void OnDelayValueTextChanged(object? sender, TextChangedEventArgs e)
+    {
+        // Digits only (the numeric keyboard already limits input; this is belt-and-braces).
+        var cleaned = string.Concat((e.NewTextValue ?? "").Where(char.IsDigit));
+        if (cleaned != e.NewTextValue && sender is Entry entry)
+            entry.Text = cleaned;
+    }
+
+    private void OnDelayValueUnfocused(object? sender, FocusEventArgs e) => SaveDelay();
+
+    private void OnDelayValueCompleted(object? sender, EventArgs e) => SaveDelay();
+
+    private void OnDelayUnitChanged(object? sender, EventArgs e) => SaveDelay();
 
     private void OnOrderChanged(object? sender, EventArgs e)
     {
