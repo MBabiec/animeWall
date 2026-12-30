@@ -38,8 +38,10 @@ public class AnimeWallpaperService : WallpaperService
     private int _surfaceW, _surfaceH;
     private bool _visible;
     private bool _loading;
-    private long _lastTapMs;
-    private float _lastTapX, _lastTapY;
+    private long _lastTouchMs, _lastCmdMs, _lastTapAdvanceMs;
+    private float _lastTouchX, _lastTouchY;
+    private float _lastCmdX, _lastCmdY;
+    private int _doubleTapSlopPx;
     private long _fadeStartedMs;
 
     private readonly Java.Lang.Runnable _advanceRunnable;
@@ -58,6 +60,7 @@ public class AnimeWallpaperService : WallpaperService
     {
         base.OnCreate(surfaceHolder);
         SetTouchEventsEnabled(true);
+        _doubleTapSlopPx = Math.Max(ViewConfiguration.Get(Ctx)?.ScaledDoubleTapSlop ?? 120, 120);
     }
 
     public override void OnSurfaceChanged(ISurfaceHolder holder, Format format, int width, int height)
@@ -76,6 +79,7 @@ public class AnimeWallpaperService : WallpaperService
 
     public override void OnVisibilityChanged(bool visible)
     {
+        base.OnVisibilityChanged(visible);
         _visible = visible;
         if (visible)
         {
@@ -91,19 +95,51 @@ public class AnimeWallpaperService : WallpaperService
     public override void OnTouchEvent(MotionEvent? e)
     {
         base.OnTouchEvent(e);
-        if (e?.Action != MotionEventActions.Down) return;
+        if (e?.ActionMasked != MotionEventActions.Down) return;
         if (!Prefs.DoubleTapEnabled(Ctx)) return;
 
         var now = JavaSystem.CurrentTimeMillis();
         var (x, y) = (e.GetX(), e.GetY());
-        var isDoubleTap = now - _lastTapMs < 350
-                          && Math.Abs(x - _lastTapX) < 120 && Math.Abs(y - _lastTapY) < 120;
-        _lastTapMs = now; _lastTapX = x; _lastTapY = y;
-        if (isDoubleTap && _visible)
+
+        if (TryDoubleTap(ref _lastTouchMs, ref _lastTouchX, ref _lastTouchY, x, y, now))
+            TriggerTapAdvance(now);
+    }
+
+    public override Bundle? OnCommand(string? action, int x, int y, int z, Bundle? extras, bool resultRequested)
+    {
+        if (action == WallpaperManager.CommandTap && Prefs.DoubleTapEnabled(Ctx))
         {
-            _lastTapMs = 0;
-            Advance();
+            var now = JavaSystem.CurrentTimeMillis();
+
+            if (TryDoubleTap(ref _lastCmdMs, ref _lastCmdX, ref _lastCmdY, x, y, now))
+                TriggerTapAdvance(now);
         }
+        return base.OnCommand(action, x, y, z, extras, resultRequested);
+    }
+
+    private bool TryDoubleTap(ref long lastMs, ref float lastX, ref float lastY, float x, float y, long now)
+    {
+        var timeoutMs = Math.Max(ViewConfiguration.DoubleTapTimeout, 400);
+        var isDoubleTap = now - lastMs < timeoutMs
+                          && Math.Abs(x - lastX) < _doubleTapSlopPx
+                          && Math.Abs(y - lastY) < _doubleTapSlopPx;
+        if (isDoubleTap)
+        {
+            lastMs = 0;
+            return true;
+        }
+        lastMs = now;
+        lastX = x;
+        lastY = y;
+        return false;
+    }
+
+    private void TriggerTapAdvance(long now)
+    {
+        // Deduplicate launchers that fire both OnTouchEvent and OnCommand for the same double-tap.
+        if (!_visible || now - _lastTapAdvanceMs < 400) return;
+        _lastTapAdvanceMs = now;
+        Advance();
     }
 
     // ---- scheduling -------------------------------------------------

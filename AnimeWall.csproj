@@ -31,8 +31,8 @@
 		<ApplicationId>com.animewall.app</ApplicationId>
 
 		<!-- Versions -->
-		<ApplicationDisplayVersion>1.9</ApplicationDisplayVersion>
-		<ApplicationVersion>10</ApplicationVersion>
+		<ApplicationDisplayVersion>1.10</ApplicationDisplayVersion>
+		<ApplicationVersion>11</ApplicationVersion>
 
 		<!-- To develop, package, and publish an app to the Microsoft Store, see: https://aka.ms/MauiTemplateUnpackaged -->
 		<WindowsPackageType>None</WindowsPackageType>
@@ -100,6 +100,7 @@ const string engineReg = @"
 			""n_onSurfaceDestroyed:(Landroid/view/SurfaceHolder;)V:GetOnSurfaceDestroyed_Landroid_view_SurfaceHolder_Handler\n"" +
 			""n_onVisibilityChanged:(Z)V:GetOnVisibilityChanged_ZHandler\n"" +
 			""n_onTouchEvent:(Landroid/view/MotionEvent;)V:GetOnTouchEvent_Landroid_view_MotionEvent_Handler\n"" +
+			""n_onCommand:(Ljava/lang/String;IIILandroid/os/Bundle;Z)Landroid/os/Bundle;:GetOnCommand_Ljava_lang_String_IIILandroid_os_Bundle_ZHandler\n"" +
 			""n_onDestroy:()V:GetOnDestroyHandler\n"" +
 			"""");";
 var anchorIdx = text.IndexOf(anchor, StringComparison.Ordinal);
